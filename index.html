@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BSP Dungeon Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #090912;
+      color: #c0d0e0;
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 20px 12px;
+      gap: 14px;
+    }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    header { text-align: center; }
+    h1 {
+      font-size: 1.1rem;
+      letter-spacing: 0.2em;
+      color: #4a8fd9;
+      text-transform: uppercase;
+    }
+    h1 .sub {
+      display: block;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      color: #3a5a7a;
+      margin-top: 2px;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────── */
+    .layout {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+    }
+
+    /* ── Canvas ──────────────────────────────────────────────── */
+    canvas {
+      display: block;
+      border: 1px solid #1a3050;
+      flex-shrink: 0;
+    }
+
+    /* ── Controls panel ──────────────────────────────────────── */
+    .panel {
+      width: 210px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .group label {
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: #3a6a9a;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .group label .val {
+      color: #4a8fd9;
+      min-width: 24px;
+      text-align: right;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #0c1520;
+      border: 1px solid #1a3050;
+      color: #c0d0e0;
+      padding: 4px 7px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: #4a8fd9; }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #4a8fd9;
+      height: 16px;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #1a3050;
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────── */
+    .btn-row { display: flex; gap: 5px; }
+
+    button {
+      flex: 1;
+      background: #0c1520;
+      border: 1px solid #1a3050;
+      color: #4a8fd9;
+      padding: 6px 4px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.1s, border-color 0.1s;
+      white-space: nowrap;
+    }
+    button:hover   { background: #152030; border-color: #2a5080; }
+    button.primary { border-color: #2a5a8a; color: #80b8f0; }
+    button.primary:hover { background: #102035; border-color: #4a8fd9; }
+    button:disabled { opacity: 0.35; cursor: default; }
+
+    /* ── Status box ──────────────────────────────────────────── */
+    .status {
+      background: #07090f;
+      border: 1px solid #1a3050;
+      padding: 8px 9px;
+      font-size: 0.68rem;
+      line-height: 1.8;
+      color: #4a6a8a;
+    }
+    .status .hi  { color: #4a8fd9; }
+    .status .desc { color: #7a9ab8; margin-top: 2px; display: block; }
+
+    /* ── Phase indicator ─────────────────────────────────────── */
+    .phase-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      border: 1px solid #1a3050;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .dot.active   { background: #4a8fd9; border-color: #4a8fd9; }
+    .dot.done     { background: #1a4060; border-color: #2a5070; }
+    .dot-label    { font-size: 0.6rem; color: #3a5a7a; letter-spacing: 0.08em; }
+
+    /* ── Progress bar ────────────────────────────────────────── */
+    .progress-wrap {
+      background: #0c1520;
+      border: 1px solid #1a3050;
+      height: 4px;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #4a8fd9;
+      width: 0%;
+      transition: width 0.1s;
+    }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    footer {
+      font-size: 0.6rem;
+      color: #1a3050;
+      letter-spacing: 0.1em;
+    }
+  </style>
+  <script type="module" crossorigin src="/bsp-dungeon-generator/assets/index-0c6LnReP.js"></script>
+</head>
+<body>
+  <header>
+    <h1>
+      BSP Dungeon Generator
+      <span class="sub">Sample 1 — Procedural Generation · h_da Portfolio 2026</span>
+    </h1>
+  </header>
+
+  <div class="layout">
+    <canvas id="canvas" width="800" height="560"></canvas>
+
+    <div class="panel">
+
+      <!-- Seed -->
+      <div class="group">
+        <label>Seed</label>
+        <input type="text" id="seed" value="dungeon" placeholder="any string…" />
+      </div>
+
+      <!-- Max depth -->
+      <div class="group">
+        <label>Max Depth <span class="val" id="depthVal">5</span></label>
+        <input type="range" id="depth" min="2" max="7" value="5" />
+      </div>
+
+      <!-- Min partition size -->
+      <div class="group">
+        <label>Min Partition (px) <span class="val" id="minSizeVal">80</span></label>
+        <input type="range" id="minSize" min="40" max="160" value="80" step="10" />
+      </div>
+
+      <!-- Room padding -->
+      <div class="group">
+        <label>Room Padding <span class="val" id="paddingVal">8</span></label>
+        <input type="range" id="padding" min="2" max="24" value="8" step="2" />
+      </div>
+
+      <!-- Speed -->
+      <div class="group">
+        <label>Speed (steps/s) <span class="val" id="speedVal">8</span></label>
+        <input type="range" id="speed" min="1" max="40" value="8" />
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Generate -->
+      <button class="primary" id="btnGenerate">[ GENERATE ]</button>
+
+      <!-- Play / Reset -->
+      <div class="btn-row">
+        <button id="btnPlayPause">[ ▶ PLAY ]</button>
+        <button id="btnReset">[ ⟲ RESET ]</button>
+      </div>
+
+      <!-- Step -->
+      <div class="btn-row">
+        <button id="btnPrev">[ ◀ PREV ]</button>
+        <button id="btnNext">[ NEXT ▶ ]</button>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <!-- Phase dots -->
+      <div class="phase-dots">
+        <div class="dot" id="dotSplit"   title="Split"></div>
+        <span class="dot-label">SPLIT</span>
+        <div class="dot" id="dotRoom"    title="Rooms" style="margin-left:6px"></div>
+        <span class="dot-label">ROOMS</span>
+        <div class="dot" id="dotCorridor" title="Corridors" style="margin-left:6px"></div>
+        <span class="dot-label">CORRIDORS</span>
+      </div>
+
+      <!-- Status -->
+      <div class="status" id="status">
+        Step: <span class="hi" id="stepNum">—</span><br/>
+        Phase: <span class="hi" id="phaseLabel">—</span>
+        <span class="desc" id="stepDesc">Press GENERATE to begin.</span>
+      </div>
+
+    </div><!-- /panel -->
+  </div><!-- /layout -->
+
+  <footer>Emil Daszenies · h_da Animation &amp; Game Portfolio · 2026</footer>
+
+</body>
+</html>
